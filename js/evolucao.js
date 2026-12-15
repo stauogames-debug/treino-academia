@@ -23,7 +23,14 @@ function evoValidWeight(w){ return typeof w === "number" && isFinite(w) && w > 0
 
 // exercicio: { id, sets:[{id, reps}] } (dia efetivo) · hist: histórico do dia
 // hojeISO: só datas até hoje entram (futuras são ignoradas)
-Treino.evolucaoDados = function(exercicio, hist, hojeISO){
+function evoWeekISO(iso){
+  var d = new Date(iso + "T12:00:00"), day = (d.getDay() + 6) % 7;
+  d.setDate(d.getDate() - day);
+  var p = function(n){ return (n < 10 ? "0" : "") + n; };
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+
+Treino.evolucaoDados = function(exercicio, hist, hojeISO, modo){
   var hoje = hojeISO || evoTodayISO();
   if(!exercicio || !exercicio.sets) return { sets: [], datas: [] };
   var sets = [];
@@ -36,10 +43,16 @@ Treino.evolucaoDados = function(exercicio, hist, hojeISO){
   sets.forEach(function(s){
     ((hist && hist[exercicio.id + "_" + s.id]) || []).forEach(function(e){
       if(!e || typeof e.date !== "string" || e.date > hoje || !evoValidWeight(e.weight)) return;
-      s.points.push({ date: e.date, weight: e.weight });
-      seen[e.date] = true;
+      var date = modo === "semana" ? evoWeekISO(e.date) : e.date;
+      s.points.push(modo === "semana" ? { date: date, weight: e.weight, originalDate: e.date } : { date: date, weight: e.weight });
+      seen[date] = true;
     });
     s.points.sort(function(a, b){ return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+    if(modo === "semana"){
+      var porSemana = {};
+      s.points.forEach(function(p){ if(!porSemana[p.date] || p.originalDate > porSemana[p.date].originalDate) porSemana[p.date] = p; });
+      s.points = Object.keys(porSemana).sort().map(function(k){ return { date: k, weight: porSemana[k].weight }; });
+    }
   });
   var todas = Object.keys(seen).sort();
   var datas = todas.slice(Math.max(0, todas.length - Treino.EVO_MAX_DATAS));
@@ -117,8 +130,8 @@ function evoLerDia(d){
   });
 }
 
-function evoDetailHtml(ex, hist){
-  var dados = Treino.evolucaoDados(ex, hist);
+function evoDetailHtml(ex, hist, modo){
+  var dados = Treino.evolucaoDados(ex, hist, null, modo);
   var svg = Treino.svgEvolucao(dados);
   if(!svg){
     return '<div class="hint">Ainda não há cargas anotadas nas séries de trabalho deste exercício.</div>';
@@ -133,10 +146,19 @@ function evoDetailHtml(ex, hist){
 // Monta a aba dentro de "root" (o #body). Só lê o storage; nunca grava.
 Treino.mountEvolucao = function(root){
   if(!root) return;
-  root.innerHTML = '<div class="hint">Toque em um exercício para ver a carga de cada série de trabalho ao longo das datas.</div><div id="evoList"></div>';
+  root.innerHTML = '<div class="evo-controls" role="group" aria-label="Período do gráfico"><button type="button" class="evo-mode active" data-mode="treino" aria-pressed="true">Por treino</button><button type="button" class="evo-mode" data-mode="semana" aria-pressed="false">Por semana</button></div><div class="hint" id="evoHint">Toque em um exercício para ver a carga de cada série de trabalho ao longo dos treinos.</div><div id="evoList"></div>';
   var list = root.querySelector("#evoList");
+  var modo = "treino", diasCarregados = null;
+  root.querySelector(".evo-controls").addEventListener("click", function(ev){
+    var b = ev.target.closest(".evo-mode"); if(!b || modo === b.getAttribute("data-mode")) return;
+    modo = b.getAttribute("data-mode");
+    root.querySelectorAll(".evo-mode").forEach(function(x){ var on = x === b; x.classList.toggle("active", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
+    root.querySelector("#evoHint").textContent = modo === "semana" ? "Mostra a última carga registrada em cada semana." : "Toque em um exercício para ver a carga de cada série de trabalho ao longo dos treinos.";
+    if(diasCarregados) list.querySelectorAll(".evo-ex[aria-expanded=true]").forEach(function(x){ var d = x.parentNode.querySelector(".evo-detail"), dia = diasCarregados.filter(function(y){ return y.day.slug === x.getAttribute("data-slug"); })[0]; d.innerHTML = evoDetailHtml(dia.eff.exercises[parseInt(x.getAttribute("data-exidx"), 10)], dia.hist, modo); });
+  });
   Promise.all(Treino.DAYS.map(evoLerDia)).then(function(dias){
     if(!root.isConnected) return; // o usuário já saiu desta tela
+    diasCarregados = dias;
     var html = "";
     dias.forEach(function(dia){
       html += '<div class="evo-day"><div class="evo-day-title">' + evoEscape(dia.eff.full) + "</div>";
@@ -165,7 +187,7 @@ Treino.mountEvolucao = function(root){
       var slug = b.getAttribute("data-slug");
       var idx = parseInt(b.getAttribute("data-exidx"), 10);
       var dia = dias.filter(function(x){ return x.day.slug === slug; })[0];
-      det.innerHTML = evoDetailHtml(dia.eff.exercises[idx], dia.hist);
+      det.innerHTML = evoDetailHtml(dia.eff.exercises[idx], dia.hist, modo);
       det.hidden = false;
       b.setAttribute("aria-expanded", "true");
     });

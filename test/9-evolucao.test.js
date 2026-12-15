@@ -50,6 +50,30 @@ test("evolução (unit): no máximo as 12 datas mais recentes", () => {
   assert.equal(d.datas[11], "2026-06-15");
 });
 
+test("evolução (unit): modo semanal agrupa de segunda a domingo e mantém a última carga da semana", () => {
+  const h = {
+    e1_c: [
+      { date: "2026-06-10", weight: 20 }, // quarta, semana iniciada em 08/06
+      { date: "2026-06-14", weight: 22 }, // domingo: última carga da mesma semana
+      { date: "2026-06-15", weight: 23 }  // segunda, nova semana
+    ],
+    e1_d: [{ date: "2026-06-12", weight: 18 }]
+  };
+  const d = T.evolucaoDados(ex(), h, HOJE, "semana");
+  eq(d.datas, ["2026-06-08", "2026-06-15"]);
+  eq(d.sets[0].points, [
+    { date: "2026-06-08", weight: 22 },
+    { date: "2026-06-15", weight: 23 }
+  ]);
+  eq(d.sets[1].points, [{ date: "2026-06-08", weight: 18 }]);
+  // O agrupamento semanal não altera o modo por treino.
+  eq(T.evolucaoDados(ex(), h, HOJE).sets[0].points, [
+    { date: "2026-06-10", weight: 20 },
+    { date: "2026-06-14", weight: 22 },
+    { date: "2026-06-15", weight: 23 }
+  ]);
+});
+
 test("evolução (unit): usa ids — reordenar o exercício não muda o resultado", () => {
   const e = ex([{ id: "d", reps: "6 a 8" }, { id: "c", reps: "6 a 8" }]);
   const d = T.evolucaoDados(e, hist(), HOJE);
@@ -116,6 +140,18 @@ test("evolução (tela): abrir um exercício mostra gráfico com legenda das sé
     assert.equal((det.querySelectorAll("polyline")).length, 2);
     assert.match(det.querySelector(".evo-legend").textContent, /S4/);
     assert.match(det.querySelector(".evo-legend").textContent, /S5/);
+  }));
+
+test("evolução (tela): alternar para semanas atualiza o gráfico aberto", () =>
+  withApp({ seed: SEED() }, async (c) => {
+    await abrirEvolucao(c);
+    c.click(c.$$(".evo-ex")[0]);
+    await waitFor(() => c.$(".evo-detail svg"), "gráfico por treino");
+    c.click(c.$('.evo-mode[data-mode="semana"]'));
+    assert.equal(c.$('.evo-mode[data-mode="semana"]').getAttribute("aria-pressed"), "true");
+    assert.equal(c.$('.evo-mode[data-mode="treino"]').getAttribute("aria-pressed"), "false");
+    assert.match(c.$("#evoHint").textContent, /semana/);
+    assert.equal(c.$$(".evo-detail circle").length, 4);
   }));
 
 test("evolução (tela): sem cargas anotadas mostra a mensagem, sem gráfico", () =>
