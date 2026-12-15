@@ -73,6 +73,8 @@ test("pwa: index.html liga manifest, ícones e o registro do service worker (sem
   assert.match(INDEX, /mobile-web-app-capable/);
   const scripts = [...INDEX.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(scripts[scripts.length - 1], "js/pwa.js", "pwa.js por último: se falhar, o app já carregou");
+  assert.ok(scripts.indexOf("js/backup.js") < scripts.indexOf("js/backup-ui.js"));
+  assert.ok(scripts.indexOf("js/backup-ui.js") < scripts.indexOf("js/app.js"));
   assert.ok(scripts.indexOf("js/app.js") < scripts.indexOf("js/pwa.js"));
   assert.ok(scripts.indexOf("js/timer.js") < scripts.indexOf("js/app.js"), "ordem existente preservada");
 });

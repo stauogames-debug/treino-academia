@@ -89,6 +89,7 @@ O app saiu de um único arquivo (`index.html.html` com HTML + CSS + JS juntos) p
 | `js/evolucao.js`      | Gráfico de evolução (só leitura). Funções puras: `evolucaoDados(exercicio, hist, hojeISO)` → `{sets, datas}` e `svgEvolucao(dados)` → HTML do SVG (ou `""`). Tela: `mountEvolucao(root)` lê todos os dias, nunca grava. Constantes `EVO_MAX_DATAS` (12) e `EVO_CLASSES` (5) |
 | `js/xp.js`            | Livro de XP por data, cálculo de séries/exercícios/metas/bônus semanais, migração única, níveis e progresso. |
 | `js/backup.js`        | `buildBackup(slugs, edits, hists, descanso, xp)` e `validateBackup(obj, slugs)` (formato v3; aceita v1/v2 antigos; sem acesso a storage nem DOM). Constantes `BACKUP_APP`, `BACKUP_VERSION = 3`, `BACKUP_MAX_BYTES`; lembrete do último backup: `describeLastBackup(iso, now)`, `LASTBACKUP_KEY = "treino:lastBackup"`, `BACKUP_STALE_DAYS = 7` |
+| `js/backup-ui.js` | Interface de exportação/importação, copiar/colar e lembrete do backup. `Treino.mountBackupUi(context)` recebe estado e callbacks do `app.js`; usa o módulo puro `backup.js`. |
 | `js/edit.js`          | Persistência da edição de treino por dia (`treino:edit:{slug}`), migração de edições antigas sem id (`loadDayEdit`, `cb(editData, failed)`), merge com o padrão (`effectiveDay`), clone editável (`cloneForEdit`), reset (`clearDayEdit`, via `storageDelete`) |
 | `js/icons.js`         | `Treino.icon(nome)` → `<svg>` decorativo (`aria-hidden`) que herda `currentColor`. Nomes: `edit`, `x`, `trash`, `repeat`, `plus`, `download`, `upload`, `sun`, `moon`, `copy`, `clipboard`, `play`, `pause`, `rotate-ccw`, `clock`, `volume`, `volume-off`, `grip`. Nome desconhecido → `""` |
 | `js/theme.js`         | Tema: `applyTheme`, `toggleTheme`, `loadTheme`, `refreshThemeButton`, `THEME_KEY = "treino:theme"`, `THEME_COLOR` (meta `theme-color`). Aplica o escuro ao carregar; `app.js` chama `loadTheme()` no fim |
@@ -100,7 +101,7 @@ O app saiu de um único arquivo (`index.html.html` com HTML + CSS + JS juntos) p
 | `js/pwa.js`           | Registra `sw.js` só em HTTPS ou localhost, depois do `load`; qualquer falha é ignorada. Carregado **por último** |
 | `icons/`              | `icon-192.png`, `icon-512.png` (cantos transparentes), `icon-maskable-512.png` e `apple-touch-icon.png` (180, sangrados, sem transparência), `favicon-32.png`. Gerados a partir da imagem enviada pelo usuário |
 | `tools/atualizar-sw.js` | `node tools/atualizar-sw.js` recalcula `VERSION` pelo conteúdo dos arquivos de `ASSETS` (sem dependências). Exporta `lerAssets`, `calcularVersao`, `versaoAtual` (usados pelo teste) |
-| `js/app.js`           | Estado (`state.view`: `"treino"` / `"evolucao"`), render das abas (incluindo `#tabEvo`), render do modo normal (campos de kg + reps feitas), da tela de evolução (`Treino.mountEvolucao`) e do modo de edição, sincronização automática da data (`syncToday`, `dateManual`; **não chama `renderBody` se `state.view === "evolucao"`**), carregamento + migração do histórico (`loadHistoryMigrated`, com `state.historyFailed`/`state.editFailed`), backup (`readAllFresh`, `exportBackup`, `copyBackup`, `handleImportFile`, `handleImportText`, `confirmAndImport`, `bindBackupEvents`, `refreshLastBackup`), `copyLastLoads` (botão), os **2 ganchos do temporizador** (`renderBody` chama `Treino.timerSetEditing(state.editMode)`; o `change` dos campos chama `Treino.timerOnSetSaved(key + "@" + data)` depois de gravar com sucesso), indicador padrão/editado (`dayStatusHtml`), `todayStr()` em fuso local, eventos. **`refreshDirty` só marca `.tab[data-day]`** (a aba Evolução tem classe `.tab` mas não é um dia — tratar todos os `.tab` quebra em `DAYS[NaN].slug`). Ao entrar no editor, remove `#tabEvo` na hora (`finishEnterEdit`), porque o `render()` completo só roda ao sair |
+| `js/app.js`           | Estado (`state.view`: `"treino"` / `"evolucao"`), render das abas (incluindo `#tabEvo`), render do modo normal (campos de kg + reps feitas), da tela de evolução (`Treino.mountEvolucao`) e do modo de edição, sincronização automática da data (`syncToday`, `dateManual`; **não chama `renderBody` se `state.view === "evolucao"`**), carregamento + migração do histórico (`loadHistoryMigrated`, com `state.historyFailed`/`state.editFailed`), leitura compartilhada de dados (`readAllFresh`) e integração da interface de backup (`Treino.mountBackupUi`), `copyLastLoads` (botão), os **2 ganchos do temporizador** (`renderBody` chama `Treino.timerSetEditing(state.editMode)`; o `change` dos campos chama `Treino.timerOnSetSaved(key + "@" + data)` depois de gravar com sucesso), indicador padrão/editado (`dayStatusHtml`), `todayStr()` em fuso local, eventos. **`refreshDirty` só marca `.tab[data-day]`** (a aba Evolução tem classe `.tab` mas não é um dia — tratar todos os `.tab` quebra em `DAYS[NaN].slug`). Ao entrar no editor, remove `#tabEvo` na hora (`finishEnterEdit`), porque o `render()` completo só roda ao sair |
 
 Scripts carregam nesta ordem, sem módulos ES (para abrir como arquivo local). **Arquivo novo em `js/` = linha `<script>` no `index.html` (e no `index.html.html`, se existir).** O `harness.js` abre o `index.html` de verdade, então um script que faltar ali faz os testes falharem:
 
@@ -111,14 +112,15 @@ Scripts carregam nesta ordem, sem módulos ES (para abrir como arquivo local). *
 5. `js/goals.js`
 6. `js/edit.js`
 7. `js/backup.js`
-8. `js/sortable.js`
-9. `js/icons.js`
-10. `js/theme.js`
-11. `js/timer.js`
-12. `js/evolucao.js`
-13. `js/xp.js`
-14. `js/app.js`
-15. `js/pwa.js`
+8. `js/backup-ui.js`
+9. `js/sortable.js`
+10. `js/icons.js`
+11. `js/theme.js`
+12. `js/timer.js`
+13. `js/evolucao.js`
+14. `js/xp.js`
+15. `js/app.js`
+16. `js/pwa.js`
 
 Namespace global: `window.Treino`.
 
