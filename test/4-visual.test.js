@@ -9,6 +9,7 @@ const path = require("path");
 const { test, withApp, makeStore, loadCore, waitFor, ROOT } = require("./harness");
 
 const CSS = fs.readFileSync(path.join(ROOT, "css/styles.css"), "utf8");
+const HTML = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 
 // ---------- utilidades de cor ----------
 function block(re){ const m = re.exec(CSS); assert.ok(m, "bloco não encontrado: " + re); return m[1]; }
@@ -210,6 +211,23 @@ test("tema: é preferência do aparelho — não entra no backup e a importaçã
 });
 
 // ---------- contrato do markup ----------
+test("acessibilidade: a página permite ampliar a tela com zoom", () => {
+  const viewport = /<meta\s+name="viewport"\s+content="([^"]+)"/i.exec(HTML);
+  assert.ok(viewport, "meta viewport não encontrado");
+  assert.match(viewport[1], /width=device-width/);
+  assert.doesNotMatch(viewport[1], /maximum-scale\s*=\s*1(?:\.0)?|user-scalable\s*=\s*no/i);
+});
+
+test("acessibilidade: campos de carga e repetições têm nomes que identificam série e exercício", () =>
+  withApp(async (c) => {
+    const load = c.$(".set-input");
+    const reps = c.$(".reps-input");
+    assert.match(load.getAttribute("aria-label"), /Carga da série 1 de Desenvolvimento com halteres, em quilogramas/);
+    assert.match(reps.getAttribute("aria-label"), /Repetições realizadas na série 1 de Desenvolvimento com halteres/);
+    assert.ok(c.$$(".set-input").every((el) => el.getAttribute("aria-label")));
+    assert.ok(c.$$(".reps-input").every((el) => el.getAttribute("aria-label")));
+  }));
+
 test("markup: botões só de ícone têm rótulo acessível e o SVG não captura o toque", () =>
   withApp(async (c) => {
     await c.openEditor();

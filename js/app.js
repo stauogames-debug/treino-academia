@@ -285,8 +285,8 @@
         html += '<div class="set-row">';
         html += '<div class="set-tag">S' + (setIdx+1) + "</div>";
         html += '<div class="set-reps">' + escapeHtml(set.reps) + " reps" + (prevHint ? "<small>" + escapeHtml(prevHint) + "</small>" : "") + "</div>";
-        html += '<div class="reps-input-wrap"><input class="reps-input" inputmode="numeric" data-key="' + escapeHtml(key) + '" data-field="repsDone" placeholder="' + escapeHtml(repsPlaceholder) + '" value="' + escapeHtml(repsVal) + '"></div>';
-        html += '<div class="set-input-wrap"><input class="set-input" inputmode="decimal" data-key="' + escapeHtml(key) + '" data-field="weight" placeholder="' + escapeHtml(weightPlaceholder) + '" value="' + escapeHtml(weightVal) + '"><span class="set-unit">kg</span></div>';
+        html += '<div class="reps-input-wrap"><input class="reps-input" inputmode="numeric" data-key="' + escapeHtml(key) + '" data-field="repsDone" aria-label="Repetições realizadas na série ' + (setIdx+1) + ' de ' + escapeHtml(ex.name) + '" placeholder="' + escapeHtml(repsPlaceholder) + '" value="' + escapeHtml(repsVal) + '"></div>';
+        html += '<div class="set-input-wrap"><input class="set-input" inputmode="decimal" data-key="' + escapeHtml(key) + '" data-field="weight" aria-label="Carga da série ' + (setIdx+1) + ' de ' + escapeHtml(ex.name) + ', em quilogramas" placeholder="' + escapeHtml(weightPlaceholder) + '" value="' + escapeHtml(weightVal) + '"><span class="set-unit">kg</span></div>';
         html += "</div>";
       });
       html += "</div>";

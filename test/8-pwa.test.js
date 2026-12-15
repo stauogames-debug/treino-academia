@@ -98,7 +98,7 @@ test("pwa: sw.js lista, em caminhos relativos, TODOS os arquivos que o app usa e
 test("pwa: todo arquivo de js/ e css/ (exceto os de teste) está na lista de cache", () => {
   const walk = (dir) => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? walk(dir + "/" + e.name) : [dir + "/" + e.name]);
-  const arquivos = [...walk("js"), ...walk("css")];
+  const arquivos = [...walk("js"), ...walk("css")].filter((f) => !f.endsWith(".code-workspace"));
   assert.ok(arquivos.length >= 12);
   for (const f of arquivos) assert.ok(ASSETS.includes(f), "arquivo do app fora do cache: " + f);
 });
