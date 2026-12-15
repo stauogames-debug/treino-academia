@@ -88,6 +88,7 @@ O app saiu de um único arquivo (`index.html.html` com HTML + CSS + JS juntos) p
 | `js/goals.js`         | Meta por exercício: `suggestGoal(exercicioEfetivo, historicoDoDia, dataExibida, stepKg)` → `{weight, reps, kind}` ou `null` (função pura), `formatGoal(g)` → `{text, note}`, constantes `STEP_KG` (por dia), `DEFAULT_STEP_KG`, `DELOAD_HEAVY_WEEKS` e `DELOAD_REDUCTION` |
 | `js/evolucao.js`      | Gráfico de evolução (só leitura). Funções puras: `evolucaoDados(exercicio, hist, hojeISO)` → `{sets, datas}` e `svgEvolucao(dados)` → HTML do SVG (ou `""`). Tela: `mountEvolucao(root)` lê todos os dias, nunca grava. Constantes `EVO_MAX_DATAS` (12) e `EVO_CLASSES` (5) |
 | `js/xp.js`            | Livro de XP por data, cálculo de séries/exercícios/metas/bônus semanais, migração única, níveis e progresso. |
+| `js/xp-ui.js`         | Cabeçalho do nível e resumo de XP na Evolução. Usa `xpLoadBook()` e monta a interface sem acoplar cálculos ao `app.js`. |
 | `js/backup.js`        | `buildBackup(slugs, edits, hists, descanso, xp)` e `validateBackup(obj, slugs)` (formato v3; aceita v1/v2 antigos; sem acesso a storage nem DOM). Constantes `BACKUP_APP`, `BACKUP_VERSION = 3`, `BACKUP_MAX_BYTES`; lembrete do último backup: `describeLastBackup(iso, now)`, `LASTBACKUP_KEY = "treino:lastBackup"`, `BACKUP_STALE_DAYS = 7` |
 | `js/backup-ui.js` | Interface de exportação/importação, copiar/colar e lembrete do backup. `Treino.mountBackupUi(context)` recebe estado e callbacks do `app.js`; usa o módulo puro `backup.js`. |
 | `js/edit.js`          | Persistência da edição de treino por dia (`treino:edit:{slug}`), migração de edições antigas sem id (`loadDayEdit`, `cb(editData, failed)`), merge com o padrão (`effectiveDay`), clone editável (`cloneForEdit`), reset (`clearDayEdit`, via `storageDelete`) |
@@ -119,8 +120,9 @@ Scripts carregam nesta ordem, sem módulos ES (para abrir como arquivo local). *
 12. `js/timer.js`
 13. `js/evolucao.js`
 14. `js/xp.js`
-15. `js/app.js`
-16. `js/pwa.js`
+15. `js/xp-ui.js`
+16. `js/app.js`
+17. `js/pwa.js`
 
 Namespace global: `window.Treino`.
 

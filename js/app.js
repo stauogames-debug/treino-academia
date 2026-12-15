@@ -161,7 +161,7 @@
 
     if(evo){
       Treino.mountEvolucao(document.getElementById("body"));
-      mountXpEvolution();
+      Treino.mountXpEvolution();
       return;
     }
 
@@ -258,7 +258,7 @@
     // O título do cabeçalho mostra o nome do dia EFETIVO (editado, se houver).
     var titleEl = document.getElementById("dayTitle");
     if(titleEl) titleEl.textContent = eff.full;
-    paintXpHead();
+    Treino.paintXpHead();
     var hist = state.history[slug] || {};
     var body = document.getElementById("body");
     if(!body) return;
@@ -437,24 +437,10 @@
     if(!state.focusMode) bindBackupEvents();
   }
 
-  function paintXpHead(){
-    var el=document.getElementById("xpHead"); if(!el) return;
-    Treino.xpLoadBook().then(function(book){ if(book===null||!el.isConnected)return; var total=Object.keys(book).reduce(function(a,k){return a+book[k];},0), p=Treino.progressoNivel(total), before=0; for(var n=2;n<=p.level;n++) before+=Treino.custoNivel(n); var next=before+p.next;
-      el.innerHTML='<span>Nível '+p.level+' · '+total+' / '+next+' XP</span><span class="xp-track"><i style="width:'+Math.max(0,Math.min(1,p.fraction))*100+'%"></i></span>'; });
-  }
-
-  function mountXpEvolution(){
-    var root=document.getElementById("body"); if(!root)return;
-    Treino.xpLoadBook().then(function(book){if(book===null||!root.isConnected)return;var total=Object.keys(book).reduce(function(a,k){return a+book[k];},0),p=Treino.progressoNivel(total), dates=Object.keys(book).sort().slice(-7).reverse();
-      var block=document.createElement("section");block.className="xp-evolution";block.innerHTML='<h2>Nível e XP</h2><strong>Nível '+p.level+'</strong><div class="xp-track"><i style="width:'+Math.max(0,Math.min(1,p.fraction))*100+'%"></i></div><p>'+total+' XP no total · '+p.current+' / '+p.next+' XP neste nível</p><ul>'+dates.map(function(d){return '<li>'+d+' · '+book[d]+' XP</li>';}).join('')+'</ul>';
-      root.insertBefore(block,root.firstChild);
-    });
-  }
-
   function recalcXpDate(date){
     Treino.xpLoadBook().then(function(book){if(book===null)return; readAllFresh(function(cur){if(cur.failed.length)return; var ds=DAYS.map(function(d){var edit=cur.edits[d.slug], eff=edit||Treino.effectiveDay(d,null);eff.slug=d.slug;return eff;}), hs=DAYS.map(function(d){return cur.hists[d.slug]||{};}), trained={};
       hs.forEach(function(h){Object.keys(h).forEach(function(k){(h[k]||[]).forEach(function(e){if(/^\d+(?:[.,]\d+)?$/.test(String(e.repsDone||"").trim()))trained[e.date]=1;});});});
-      var all=Object.keys(trained).sort(), next=Treino.xpRecalcDate(date,book,hs,ds,cur.descanso,all);if(!Object.keys(book).length&&!Object.keys(next).length)return;Treino.storageSet("treino:xp",JSON.stringify(next)).then(paintXpHead,function(){});
+      var all=Object.keys(trained).sort(), next=Treino.xpRecalcDate(date,book,hs,ds,cur.descanso,all);if(!Object.keys(book).length&&!Object.keys(next).length)return;Treino.storageSet("treino:xp",JSON.stringify(next)).then(Treino.paintXpHead,function(){});
     });});
   }
 
@@ -964,7 +950,7 @@
     Treino.storageGet("treino:xp").then(function(existing){
       if(existing) return;
       readAllFresh(function(cur){ if(cur.failed.length)return; var hasHistory=Object.keys(cur.hists).some(function(slug){return Object.keys(cur.hists[slug]||{}).some(function(k){return (cur.hists[slug][k]||[]).length>0;});}); if(!hasHistory)return; var ds=DAYS.map(function(d){var x=cur.edits[d.slug]||Treino.effectiveDay(d,null);x.slug=d.slug;return x;});
-        var book=Treino.xpMigrate(null,cur.hists,ds,cur.descanso); Promise.resolve(book).then(function(b){Treino.storageSet("treino:xp",JSON.stringify(b)).then(paintXpHead,function(){});});
+        var book=Treino.xpMigrate(null,cur.hists,ds,cur.descanso); Promise.resolve(book).then(function(b){Treino.storageSet("treino:xp",JSON.stringify(b)).then(Treino.paintXpHead,function(){});});
       });
     }).catch(function(){});
   }
