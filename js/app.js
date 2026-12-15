@@ -1171,6 +1171,17 @@
     });
   }
 
+  // Antes de recarregar por atualização, protege rascunhos do editor e espera
+  // as gravações de carga/repetições que já começaram.
+  Treino.prepareForUpdate = function(){
+    if(state.editMode && anyDirty() &&
+       !confirm("Há alterações do treino ainda não salvas. Recarregar e descartá-las?")){
+      return Promise.resolve(false);
+    }
+    return Promise.all(Object.keys(historyWrites).map(function(slug){ return historyWrites[slug]; }))
+      .then(function(){ return true; }, function(){ return false; });
+  };
+
   function migrateXpOnce(){
     Treino.storageGet("treino:xp").then(function(existing){
       if(existing) return;

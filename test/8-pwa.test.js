@@ -245,6 +245,64 @@ test("pwa.js: falha ao registrar (rejeição ou exceção) é ignorada", async (
   assert.doesNotThrow(() => rodarPwa({ protocolo: "https:", host: "x.io", registrar: () => { throw new Error("boom"); } }));
 });
 
+test("pwa.js: avisa quando há atualização e só recarrega após a ação do usuário", async () => {
+  const listeners = {};
+  const workerListeners = {};
+  const registrationListeners = {};
+  const worker = {
+    state: "installing",
+    addEventListener: (name, fn) => { workerListeners[name] = fn; }
+  };
+  const registration = {
+    installing: worker,
+    waiting: null,
+    addEventListener: (name, fn) => { registrationListeners[name] = fn; }
+  };
+  const nodes = [];
+  const el = (tag) => ({
+    tagName: tag.toUpperCase(), children: [], attrs: {}, listeners: {},
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    addEventListener(k, fn) { this.listeners[k] = fn; },
+    appendChild(child) { this.children.push(child); },
+    click() { if (this.listeners.click) this.listeners.click(); }
+  });
+  const document = {
+    body: { appendChild(node) { nodes.push(node); } },
+    createElement: el,
+    getElementById(id) { return nodes.find((n) => n.id === id) || null; }
+  };
+  let reloads = 0;
+  let ready = false;
+  const page = { protocol: "https:", hostname: "example.com", reload: () => { reloads++; } };
+  const sandbox = {
+    navigator: { serviceWorker: { controller: {}, register: () => Promise.resolve(registration) } },
+    location: page,
+    window: { location: page, Treino: { prepareForUpdate: async () => ready }, addEventListener: (name, fn) => { listeners[name] = fn; } },
+    document, Promise
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(PWA, sandbox, { filename: "pwa.js" });
+  listeners.load();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(typeof registrationListeners.updatefound, "function");
+
+  registrationListeners.updatefound();
+  worker.state = "installed";
+  workerListeners.statechange();
+  const notice = document.getElementById("pwaUpdateNotice");
+  assert.ok(notice);
+  assert.equal(notice.attrs.role, "region");
+  assert.equal(notice.children[0].attrs["aria-live"], "polite");
+  const reload = notice.children[1].children.find((node) => node.id === "pwaUpdateReload");
+  await reload.click();
+  assert.equal(reloads, 0, "uma atualização recusada pela aplicação não recarrega");
+
+  ready = true;
+  await reload.click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(reloads, 1, "recarrega depois que a pessoa escolhe atualizar");
+});
+
 // ---------- o app continua igual ----------
 test("pwa (tela): com as tags novas o app abre normal, sem erro de JS e sem service worker em arquivo local", () =>
   withApp(async (c) => {

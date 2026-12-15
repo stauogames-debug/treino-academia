@@ -66,6 +66,27 @@ test("carga: falha ao salvar restaura o campo e não reaproveita o valor não sa
   });
 });
 
+test("atualização da PWA: espera gravações em andamento e protege edição não salva", async () => {
+  const store = makeStore();
+  await withApp({ store, confirm: () => false }, async (c) => {
+    const originalSet = store.api.set;
+    store.api.set = async (key, value) => {
+      await c.wait(50);
+      return originalSet(key, value);
+    };
+    c.change(c.input(K00, "weight"), "20");
+    const pronto = c.w.Treino.prepareForUpdate();
+    assert.equal(store.map.has("treino:seg"), false, "a gravação segue pendente");
+    assert.equal(await pronto, true);
+    assert.equal(store.json("treino:seg")[K00][0].weight, 20);
+
+    await c.openEditor();
+    c.change(c.$$(".ex-name-input")[0], "Rascunho sem salvar");
+    assert.equal(await c.w.Treino.prepareForUpdate(), false);
+    assert.equal(c.log.confirms.length, 1);
+  });
+});
+
 test("carga: aceita vírgula decimal (22,5)", () =>
   withApp(async (c) => {
     await c.typeLoad(K00, "22,5");
