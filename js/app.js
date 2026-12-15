@@ -15,6 +15,8 @@
     entering: false,     // true enquanto carrega todos os dias para abrir o editor
     draft: null          // slug -> cópia editável de CADA dia, em uso enquanto editMode = true
   };
+  state.focusMode = false;
+  state.focusIndex = 0;
   var app = document.getElementById("app");
 
   // Data de hoje no fuso LOCAL (toISOString usa UTC e, no Brasil, viraria
@@ -164,7 +166,7 @@
       if(state.editMode){
         if(anyDirty() && !confirm("Há alterações não salvas. Fechar a edição mesmo assim?")) return;
         exitEditMode(); render();
-      } else { enterEditMode(); }
+      } else { state.focusMode = false; enterEditMode(); }
     });
 
     ensureEffective(slug, function(eff){
@@ -244,16 +246,25 @@
     var html = "";
     if(Treino.isDescanso(state.descanso, state.date)){
       html += '<div class="rest-day"><strong>Dia de descanso</strong></div>';
+      if(state.focusMode) html += '<div class="focus-nav"><button class="addbtn" id="focusExit" type="button">Voltar ao treino completo</button></div>';
     } else {
     html += dayStatusHtml(slug);
     if(state.historyFailed[slug]){
       html += '<div class="daywarn">⚠ Não foi possível ler o histórico deste dia. Por segurança, o salvamento das cargas está bloqueado para não sobrescrever nada. Recarregue a página.</div>';
     }
-    html += '<div class="hint">Toque no campo amarelo e anote a carga (kg) de cada série.</div>';
+    if(state.focusMode){
+      state.focusIndex = Math.max(0, Math.min(state.focusIndex, eff.exercises.length - 1));
+      var pos = state.focusIndex + 1;
+      var pct = Math.round(pos / eff.exercises.length * 100);
+      html += '<div class="focus-progress" id="focusProgress" role="progressbar" aria-label="Progresso do treino" aria-valuemin="1" aria-valuemax="' + eff.exercises.length + '" aria-valuenow="' + pos + '" aria-valuetext="Exercício ' + pos + ' de ' + eff.exercises.length + '"><span>Exercício ' + pos + ' de ' + eff.exercises.length + '</span><span class="focus-track"><i style="width:' + pct + '%"></i></span></div>';
+    } else {
+      html += '<button class="addbtn focus-start" id="focusStart" type="button">' + Treino.icon("play") + 'Fazer treino por exercício</button>';
+    }
+    html += '<div class="hint">' + (state.focusMode ? 'Registre as séries deste exercício e avance quando terminar.' : 'Toque no campo amarelo e anote a carga (kg) de cada série.') + '</div>';
     if(!state.historyFailed[slug]){
       html += '<button class="addbtn copylast-btn" id="copyLast" type="button">' + Treino.icon("copy") + "Copiar cargas da última sessão</button>";
     }
-    eff.exercises.forEach(function(ex){
+    (state.focusMode ? [eff.exercises[state.focusIndex]] : eff.exercises).forEach(function(ex){
       html += '<div class="exercise">';
       // Meta sugerida (só leitura; nunca deve impedir a tela de abrir).
       var goalHtml = "";
@@ -264,7 +275,7 @@
           goalHtml = '<div class="ex-goal">' + escapeHtml(fg.text) + (fg.note ? ' <small>· ' + escapeHtml(fg.note) + "</small>" : "") + "</div>";
         }
       } catch(e){}
-      html += '<div class="ex-head">' + escapeHtml(ex.name) + (ex.ref ? '<div class="ex-ref">' + escapeHtml(ex.ref) + "</div>" : "") + goalHtml + "</div>";
+      html += '<div class="ex-head"' + (state.focusMode ? ' role="heading" aria-level="2" tabindex="-1"' : "") + '>' + escapeHtml(ex.name) + (ex.ref ? '<div class="ex-ref">' + escapeHtml(ex.ref) + "</div>" : "") + goalHtml + "</div>";
       ex.sets.forEach(function(set, setIdx){
         var key = ex.id + "_" + set.id;
         var arr = hist[key] || [];
@@ -291,8 +302,14 @@
       });
       html += "</div>";
     });
+    if(state.focusMode){
+      html += '<div class="focus-nav">' +
+        '<button class="addbtn focus-nav-btn" id="focusPrevious" type="button"' + (state.focusIndex === 0 ? ' disabled' : '') + '>Exercício anterior</button>' +
+        '<button class="addbtn focus-nav-btn" id="focusNext" type="button"' + (state.focusIndex >= eff.exercises.length - 1 ? ' disabled' : '') + '>Próximo exercício</button>' +
+        '<button class="focus-exit" id="focusExit" type="button">Ver treino completo</button></div>';
     }
-    html += '<div class="backup-box"><label>Backup (treino + histórico)</label>' +
+    }
+    if(!state.focusMode) html += '<div class="backup-box" id="backupBox"><label>Backup (treino + histórico)</label>' +
       '<div class="backup-last" id="backupLast"></div>' +
       '<div class="backup-row"><button class="addbtn backup-btn" id="exportBackup" type="button">' + Treino.icon("download") + 'Exportar</button>' +
       '<button class="addbtn backup-btn" id="importBackup" type="button">' + Treino.icon("upload") + 'Importar</button></div>' +
@@ -309,6 +326,19 @@
       '<input type="file" id="importFile" accept="application/json,.json" hidden>' +
       '<div class="hint">Guarde o arquivo em local seguro (nuvem, e-mail, WhatsApp). Importar substitui os dias que estiverem no arquivo.</div></div>';
     body.innerHTML = html;
+
+    function focusExerciseHeading(){
+      var heading = body.querySelector(".exercise .ex-head");
+      if(heading && heading.focus) heading.focus();
+    }
+    var focusStart = document.getElementById("focusStart");
+    if(focusStart) focusStart.addEventListener("click", function(){ state.focusMode = true; state.focusIndex = 0; renderBody(); focusExerciseHeading(); });
+    var focusExit = document.getElementById("focusExit");
+    if(focusExit) focusExit.addEventListener("click", function(){ state.focusMode = false; state.focusIndex = 0; renderBody(); });
+    var focusPrevious = document.getElementById("focusPrevious");
+    if(focusPrevious) focusPrevious.addEventListener("click", function(){ if(state.focusIndex > 0){ state.focusIndex--; renderBody(); focusExerciseHeading(); } });
+    var focusNext = document.getElementById("focusNext");
+    if(focusNext) focusNext.addEventListener("click", function(){ if(state.focusIndex < eff.exercises.length - 1){ state.focusIndex++; renderBody(); focusExerciseHeading(); } });
 
     document.querySelectorAll(".set-input, .reps-input").forEach(function(inp){
       inp.addEventListener("change", function(){
@@ -384,7 +414,7 @@
     var copyLastBtn = document.getElementById("copyLast");
     if(copyLastBtn) copyLastBtn.addEventListener("click", copyLastLoads);
 
-    bindBackupEvents();
+    if(!state.focusMode) bindBackupEvents();
   }
 
   function paintXpHead(){

@@ -10,6 +10,40 @@ const EX2 = "Elevação lateral";
 
 // ================= registrar cargas (modo normal) =================
 
+test("modo foco: mostra um exercício por vez, avança, volta e sai para a lista completa", async () => {
+  await withApp(async (c) => {
+    assert.equal(c.$$(".exercise").length, 7, "a lista completa continua sendo o padrão");
+    c.click(c.$("#focusStart"));
+    assert.equal(c.$$(".exercise").length, 1);
+    assert.equal(c.$("#focusProgress").getAttribute("aria-valuenow"), "1");
+    assert.equal(c.$("#focusProgress").getAttribute("aria-valuemax"), "7");
+    assert.equal(c.$(".exercise .ex-head").textContent.trim().startsWith(EX0), true);
+    assert.equal(c.$("#backupBox"), null, "backup não distrai durante o modo foco");
+
+    c.click(c.$("#focusNext"));
+    assert.equal(c.$$(".exercise").length, 1);
+    assert.equal(c.$("#focusProgress").getAttribute("aria-valuenow"), "2");
+    assert.equal(c.$(".exercise .ex-head").textContent.trim().startsWith(EX1), true);
+    c.click(c.$("#focusPrevious"));
+    assert.equal(c.$("#focusProgress").getAttribute("aria-valuenow"), "1");
+
+    c.click(c.$("#focusExit"));
+    assert.equal(c.$$(".exercise").length, 7);
+    assert.ok(c.$("#backupBox"));
+  });
+});
+
+test("modo foco: cargas continuam salvas ao navegar e trocar de exercício", async () => {
+  await withApp(async (c) => {
+    c.click(c.$("#focusStart"));
+    await c.typeLoad(K00, "22.5");
+    c.click(c.$("#focusNext"));
+    c.click(c.$("#focusPrevious"));
+    assert.equal(c.input(K00, "weight").value, "22.5");
+    assert.equal(c.store.json("treino:seg")[K00][0].weight, 22.5);
+  });
+});
+
 test("carga: grava com chave idExercicio_idSerie e a data de hoje", () =>
   withApp(async (c) => {
     await c.typeLoad(K00, "20");

@@ -506,6 +506,51 @@ button:active { transform: scale(0.98); }
   padding: 0 4px 6px;
 }
 
+.focus-start { margin-top: 2px; }
+
+.focus-progress {
+  padding: 10px 12px;
+  margin: 0 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.focus-track {
+  display: block;
+  height: 5px;
+  margin-top: 7px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--surface-3);
+}
+
+.focus-track i { display: block; height: 100%; background: var(--accent); }
+
+.focus-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 8px;
+  margin: 8px 0;
+}
+
+.focus-nav-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.focus-exit {
+  grid-column: 1 / -1;
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* ---------- botões ---------- */
 
 .editbar {
