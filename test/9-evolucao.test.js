@@ -142,6 +142,24 @@ test("evolução (tela): abrir um exercício mostra gráfico com legenda das sé
     assert.match(det.querySelector(".evo-legend").textContent, /S5/);
   }));
 
+test("evolução (tela): os valores do gráfico também podem ser lidos numa tabela", () =>
+  withApp({ seed: SEED() }, async (c) => {
+    await abrirEvolucao(c);
+    c.click(c.$$(".evo-ex")[0]);
+    await waitFor(() => c.$(".evo-detail svg"), "gráfico");
+    const table = c.$(".evo-data-table");
+    assert.ok(table);
+    assert.match(table.caption.textContent, /cargas por data/i);
+    assert.match(table.tHead.textContent, /S4/);
+    assert.match(table.tHead.textContent, /S5/);
+    assert.deepEqual([...table.querySelectorAll("tbody tr")].map((row) =>
+      [...row.cells].map((cell) => cell.textContent.trim())
+    ), [
+      ["10/01/2020", "20 kg", "18 kg"],
+      ["17/01/2020", "22,5 kg", "18 kg"]
+    ]);
+  }));
+
 test("evolução (tela): alternar para semanas atualiza o gráfico aberto", () =>
   withApp({ seed: SEED() }, async (c) => {
     await abrirEvolucao(c);
@@ -152,6 +170,8 @@ test("evolução (tela): alternar para semanas atualiza o gráfico aberto", () =
     assert.equal(c.$('.evo-mode[data-mode="treino"]').getAttribute("aria-pressed"), "false");
     assert.match(c.$("#evoHint").textContent, /semana/);
     assert.equal(c.$$(".evo-detail circle").length, 4);
+    assert.match(c.$(".evo-data-table caption").textContent, /por semana/i);
+    assert.equal(c.$(".evo-data-table tbody tr th").textContent, "06/01/2020");
   }));
 
 test("evolução (tela): sem cargas anotadas mostra a mensagem, sem gráfico", () =>

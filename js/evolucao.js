@@ -130,6 +130,28 @@ function evoLerDia(d){
   });
 }
 
+function evoTabelaHtml(dados, modo){
+  var titulo = modo === "semana" ? "Semana iniciada em" : "Data";
+  var cabecalho = dados.sets.map(function(s){
+    return '<th scope="col">' + evoEscape(s.label + " · " + s.reps + " reps") + "</th>";
+  }).join("");
+  var linhas = dados.datas.map(function(date){
+    var rotulo = date.slice(8, 10) + "/" + date.slice(5, 7) + "/" + date.slice(0, 4);
+    var valores = dados.sets.map(function(s){
+      var point = s.points.filter(function(p){ return p.date === date; })[0];
+      var valor = point ? String(Math.round(point.weight * 100) / 100).replace(".", ",") + " kg" : "—";
+      return "<td>" + valor + "</td>";
+    }).join("");
+    return '<tr><th scope="row">' + evoEscape(rotulo) + "</th>" + valores + "</tr>";
+  }).join("");
+  var descricao = modo === "semana"
+    ? "Tabela de cargas por semana. Cada valor é a última carga registrada na semana."
+    : "Tabela de cargas por data.";
+  return '<details class="evo-data"><summary>Ver tabela de cargas</summary><div class="evo-table-scroll">' +
+    '<table class="evo-data-table"><caption>' + descricao + "</caption><thead><tr><th scope=\"col\">" + titulo + "</th>" +
+    cabecalho + "</tr></thead><tbody>" + linhas + "</tbody></table></div></details>";
+}
+
 function evoDetailHtml(ex, hist, modo){
   var dados = Treino.evolucaoDados(ex, hist, null, modo);
   var svg = Treino.svgEvolucao(dados);
@@ -140,7 +162,7 @@ function evoDetailHtml(ex, hist, modo){
     return '<span class="evo-key evo-s' + (i % Treino.EVO_CLASSES) + '"><span class="evo-sw"></span>' +
       evoEscape(s.label + " · " + s.reps) + "</span>";
   }).join("");
-  return '<div class="evo-legend">' + legenda + "</div>" + svg;
+  return '<div class="evo-legend">' + legenda + "</div>" + svg + evoTabelaHtml(dados, modo);
 }
 
 // Monta a aba dentro de "root" (o #body). Só lê o storage; nunca grava.
