@@ -51,6 +51,21 @@ test("carga: grava com chave idExercicio_idSerie e a data de hoje", () =>
     assert.deepEqual(h[K00], [{ date: todayLocal(), weight: 20 }]);
   }));
 
+test("carga: falha ao salvar restaura o campo e não reaproveita o valor não salvo", async () => {
+  const store = makeStore();
+  store.failWrite.add("treino:seg");
+  await withApp({ store }, async (c) => {
+    await c.typeLoad(K00, "20");
+    assert.equal(c.$("#toast").textContent, "Erro ao salvar");
+    assert.equal(c.input(K00, "weight").value, "");
+    assert.equal(c.store.map.has("treino:seg"), false);
+
+    store.failWrite.delete("treino:seg");
+    await c.typeLoad(K00, "12", "repsDone");
+    assert.deepEqual(c.store.json("treino:seg")[K00], [{ date: todayLocal(), repsDone: "12" }]);
+  });
+});
+
 test("carga: aceita vírgula decimal (22,5)", () =>
   withApp(async (c) => {
     await c.typeLoad(K00, "22,5");

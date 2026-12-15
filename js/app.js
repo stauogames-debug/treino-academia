@@ -49,6 +49,25 @@
   window.setInterval(syncToday, 30 * 60 * 1000);
 
   var toastTimer = null;
+  var historyWrites = {};
+
+  // Serializa gravações do mesmo dia e só atualiza o cache em memória quando
+  // o storage confirma a escrita. Assim duas alterações rápidas se acumulam
+  // sem deixar um valor não salvo parecer persistido.
+  function saveHistoryEntry(slug, key, date, patch){
+    var previous = historyWrites[slug] || Promise.resolve();
+    var operation = previous.catch(function(){}).then(function(){
+      var next = JSON.parse(JSON.stringify(state.history[slug] || {}));
+      next[key] = Treino.upsertEntry(next[key], date, patch);
+      if(next[key] && next[key].length === 0) delete next[key];
+      return Treino.storageSet("treino:" + slug, JSON.stringify(next)).then(function(){
+        state.history[slug] = next;
+      });
+    });
+    historyWrites[slug] = operation.catch(function(){});
+    return operation;
+  }
+
   function showSavedToast(msg){
     var toast = document.getElementById("toast");
     if(!toast) return;
@@ -346,11 +365,13 @@
         var field = this.getAttribute("data-field"); // "weight" ou "repsDone"
         var raw = this.value.trim();
         var slug2 = currentOriginalDay().slug;
-        var hist2 = state.history[slug2] || {};
-        var saved = Treino.entryForDate(hist2[key], state.date);
+        var entryDate = state.date;
+        var inputEl = this;
 
         // Restaura o valor que estava salvo (usado quando a entrada é inválida).
         var restore = function(el){
+          var hist = state.history[slug2] || {};
+          var saved = Treino.entryForDate(hist[key], entryDate);
           var v = saved ? saved[field] : "";
           el.value = (v === undefined || v === null) ? "" : v;
         };
@@ -378,20 +399,19 @@
         } else {
           patch.repsDone = raw === "" ? undefined : raw;
         }
-        var entryDate = state.date;
         var markedRest = Treino.isDescanso(state.descanso, entryDate);
         function saveEntry(){
-          hist2[key] = Treino.upsertEntry(hist2[key], entryDate, patch);
-          if(hist2[key] && hist2[key].length === 0) delete hist2[key];
-          state.history[slug2] = hist2;
           var savedSet = (field === "weight") ? (patch.weight > 0) : !!patch.repsDone;
           var saveDate = entryDate;
-          Treino.storageSet("treino:" + slug2, JSON.stringify(hist2)).then(function(){
+          saveHistoryEntry(slug2, key, saveDate, patch).then(function(){
             recalcXpDate(saveDate);
             if(markedRest) render();
             showSavedToast("Salvo");
             try { if(savedSet && saveDate === todayStr() && Treino.timerOnSetSaved) Treino.timerOnSetSaved(key + "@" + saveDate); } catch(e){}
-          }, function(){ showSavedToast("Erro ao salvar"); });
+          }, function(){
+            restore(inputEl);
+            showSavedToast("Erro ao salvar");
+          });
         }
         if(markedRest){
           var fieldEl = this;
