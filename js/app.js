@@ -829,7 +829,7 @@
     draft.exercises.forEach(function(ex, exIdx){
       html += '<div class="exercise edit-exercise" data-exidx="' + exIdx + '">';
       html += '<div class="ex-edit-row">';
-      html += '<div class="drag-handle drag-ex" data-exidx="' + exIdx + '" title="Arraste para reordenar o exercício" aria-label="Arrastar para reordenar o exercício">' + Treino.icon("grip") + "</div>";
+      html += '<button type="button" class="drag-handle drag-ex" data-exidx="' + exIdx + '" title="Arraste ou use Alt + seta para reordenar" aria-label="Reordenar exercício ' + (exIdx+1) + ': use Alt + seta para cima ou para baixo" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">' + Treino.icon("grip") + "</button>";
       html += '<input type="text" class="edit-input ex-name-input" data-exidx="' + exIdx + '" value="' + escapeHtml(ex.name) + '" placeholder="Nome do exercício">';
       html += '<button class="icon-btn swap-ex" data-exidx="' + exIdx + '" title="Trocar exercício" aria-label="Trocar exercício">' + Treino.icon("repeat") + "</button>";
       html += '<button class="icon-btn remove-ex" data-exidx="' + exIdx + '" title="Remover exercício" aria-label="Remover exercício">' + Treino.icon("trash") + "</button>";
@@ -841,7 +841,7 @@
       html += '<div class="sets-edit-label">Séries (reps)</div>';
       ex.sets.forEach(function(set, setIdx){
         html += '<div class="set-row edit-set-row">';
-        html += '<div class="drag-handle drag-set" data-exidx="' + exIdx + '" data-setidx="' + setIdx + '" title="Arraste para reordenar a série" aria-label="Arrastar para reordenar a série">' + Treino.icon("grip") + "</div>";
+        html += '<button type="button" class="drag-handle drag-set" data-exidx="' + exIdx + '" data-setidx="' + setIdx + '" title="Arraste ou use Alt + seta para reordenar" aria-label="Reordenar série ' + (setIdx+1) + ' de ' + escapeHtml(ex.name) + ': use Alt + seta para cima ou para baixo" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">' + Treino.icon("grip") + "</button>";
         html += '<div class="set-tag">S' + (setIdx+1) + "</div>";
         html += '<input type="text" class="edit-input set-edit-input" data-exidx="' + exIdx + '" data-setidx="' + setIdx + '" value="' + escapeHtml(set.reps) + '">';
         html += '<button class="icon-btn remove-set" data-exidx="' + exIdx + '" data-setidx="' + setIdx + '" title="Remover série" aria-label="Remover série">' + Treino.icon("x") + "</button>";
@@ -875,6 +875,16 @@
 
   function bindEditEvents(){
     var draft = state.draft[currentOriginalDay().slug];
+
+    function handleKeyboardReorder(ev, items, from, selector){
+      if(!ev.altKey || (ev.key !== "ArrowUp" && ev.key !== "ArrowDown")) return;
+      var to = from + (ev.key === "ArrowUp" ? -1 : 1);
+      if(to < 0 || to >= items.length || !Treino.moveItem(items, from, to)) return;
+      ev.preventDefault();
+      renderEditBody();
+      var moved = document.querySelector(selector);
+      if(moved) moved.focus();
+    }
 
     document.getElementById("editFull").addEventListener("change", function(){
       draft.full = this.value.trim() || draft.full;
@@ -927,6 +937,10 @@
           }
         });
       });
+      h.addEventListener("keydown", function(e){
+        var i = parseInt(this.getAttribute("data-exidx"),10);
+        handleKeyboardReorder(e, draft.exercises, i, '.drag-ex[data-exidx="' + (i + (e.key === "ArrowUp" ? -1 : 1)) + '"]');
+      });
     });
 
     document.querySelectorAll(".drag-set").forEach(function(h){
@@ -942,6 +956,12 @@
             if(committed && Treino.moveItem(draft.exercises[i].sets, from, to)) renderEditBody();
           }
         });
+      });
+      h.addEventListener("keydown", function(e){
+        var i = parseInt(this.getAttribute("data-exidx"),10);
+        var j = parseInt(this.getAttribute("data-setidx"),10);
+        var to = j + (e.key === "ArrowUp" ? -1 : 1);
+        handleKeyboardReorder(e, draft.exercises[i].sets, j, '.drag-set[data-exidx="' + i + '"][data-setidx="' + to + '"]');
       });
     });
 

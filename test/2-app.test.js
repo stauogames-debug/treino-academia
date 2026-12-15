@@ -287,6 +287,29 @@ test("trocar: cancelar, nome vazio e nome igual não mudam nada", async () => {
 
 // ================= reordenar por arraste =================
 
+test("editor: exercícios e séries podem ser reordenados pelo teclado", async () => {
+  await withApp(async (c) => {
+    await c.openEditor();
+
+    const exHandle = c.$$(".drag-ex")[0];
+    assert.equal(exHandle.tagName, "BUTTON");
+    assert.match(exHandle.getAttribute("aria-keyshortcuts"), /Alt\+ArrowDown/);
+    const moverEx = new c.w.KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true, cancelable: true });
+    exHandle.dispatchEvent(moverEx);
+    assert.equal(moverEx.defaultPrevented, true);
+    assert.equal(c.names()[0], EX1);
+    assert.equal(c.names()[1], EX0);
+    assert.equal(c.d.activeElement, c.$$(".drag-ex")[1], "o foco acompanha o exercício movido");
+
+    const setHandle = c.$$(".drag-set")[0];
+    const moverSet = new c.w.KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true, cancelable: true });
+    setHandle.dispatchEvent(moverSet);
+    assert.equal(moverSet.defaultPrevented, true);
+    assert.equal(c.$$(".drag-set")[1].getAttribute("data-setidx"), "1");
+    assert.equal(c.d.activeElement, c.$$(".drag-set")[1], "o foco acompanha a série movida");
+  });
+});
+
 test("arraste: exercício mantém a carga no exercício certo depois de reordenar e salvar", () =>
   withApp({ seed: { "treino:seg": { [K00]: [{ date: PAST, weight: 20 }] } } }, async (c) => {
     await c.openEditor();
