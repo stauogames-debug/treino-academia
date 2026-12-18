@@ -530,6 +530,42 @@ button:active { transform: scale(0.98); }
 
 .focus-track i { display: block; height: 100%; background: var(--accent); }
 
+.focus-timer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.focus-timer > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.focus-timer span { color: var(--text-muted); font-size: 10px; }
+.focus-timer strong { color: var(--text); font-size: 20px; font-variant-numeric: tabular-nums; }
+
+.focus-summary {
+  margin: 0 0 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.focus-summary h2 { margin: 0 0 8px; font-size: 17px; }
+.focus-summary p { margin: 0 0 10px; color: var(--text-muted); font-size: 13px; }
+.focus-summary p strong { color: var(--accent); font-size: 20px; font-variant-numeric: tabular-nums; }
+.focus-summary ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.focus-summary li { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
+.focus-summary li strong { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+
 .focus-nav {
   display: grid;
   grid-template-columns: 1fr 1fr;

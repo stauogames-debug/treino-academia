@@ -17,7 +17,7 @@ node rodar.js arraste   # só os testes cujo nome contém "arraste"
 | Arquivo | O quê |
 | --- | --- |
 | `1-unit.test.js` | Funções puras: ids, histórico (`upsertEntry`, `lastEntryBefore`, migração), `moveItem`/`dropIndex`, validação e montagem do backup |
-| `2-app.test.js` | Fluxos com a tela: registrar carga, migração, editor (renomear, adicionar, remover, copiar, resetar, trocar exercício, reordenar por arraste), segurança de dados e backup exportar/importar |
+| `2-app.test.js` | Fluxos com a tela: Modo Foco (um exercício por vez, cronômetro por exercício, soma ao revisitar, total e finalização), registrar carga, migração, editor (renomear, adicionar, remover, copiar, resetar, trocar exercício, reordenar por arraste), segurança de dados e backup exportar/importar |
 | `3-goals.test.js` | Meta por exercício (dupla progressão): regra pura (`suggestGoal`, `formatGoal`) e a linha `Meta hoje` na tela |
 | `4-visual.test.js` | Tema escuro/claro, tokens de cor e contraste, ícones SVG, cores de carga x reps, contrato do markup |
 | `5-backup-extra.test.js` | Lembrete de "último backup" (`describeLastBackup`, `treino:lastBackup`) e botões Copiar / Colar backup (área de transferência, contingência por caixa de texto, importação por texto) |

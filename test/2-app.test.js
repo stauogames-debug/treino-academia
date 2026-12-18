@@ -44,6 +44,61 @@ test("modo foco: cargas continuam salvas ao navegar e trocar de exercício", asy
   });
 });
 
+test("modo foco: cronômetro conta exercício e total; voltar soma um novo trecho ao tempo anterior", async () => {
+  await withApp(async (c) => {
+    let now = 1000000;
+    c.w.Date.now = () => now;
+    assert.match(c.$("#focusStart").textContent, /Modo Foco/);
+    c.click(c.$("#focusStart"));
+    assert.ok(c.$("#focusExerciseTime"), "timer é renderizado ao entrar no Modo Foco");
+    assert.equal(c.$("#focusExerciseTime").textContent, "0:00");
+    assert.equal(c.$("#focusTotalTime").textContent, "0:00");
+    assert.equal(c.$('.tab[data-day="1"]').disabled, true, "não pode trocar de dia durante a sessão cronometrada");
+
+    now += 65000;
+    await c.waitFor(() => c.$("#focusExerciseTime").textContent === "1:05", "cronômetro do exercício");
+    assert.equal(c.$("#focusTotalTime").textContent, "1:05");
+    c.click(c.$("#focusNext"));
+    assert.ok(c.$("#focusExerciseTime"), "timer permanece ao avançar");
+    now += 30000;
+    c.click(c.$("#focusPrevious"));
+    assert.ok(c.$("#focusExerciseTime"), "timer permanece ao voltar");
+    assert.equal(c.$("#focusExerciseTime").textContent, "1:05", "o tempo já concluído do primeiro exercício continua registrado");
+
+    now += 12000;
+    c.click(c.$("#focusNext"));
+    await c.waitFor(() => c.$("#focusTotalTime").textContent === "1:47", "total acumulado após voltar");
+    assert.equal(c.$("#focusExerciseTime").textContent, "0:30", "o tempo anterior do exercício seguinte permanece ao voltar para ele");
+  });
+});
+
+test("modo foco: finalizar no último exercício congela a contagem e mostra total e duração por exercício", async () => {
+  await withApp(async (c) => {
+    let now = 2000000;
+    c.w.Date.now = () => now;
+    c.click(c.$("#focusStart"));
+    let count = 0;
+    while(c.$("#focusNext")){
+      now += 1000;
+      c.click(c.$("#focusNext"));
+      count++;
+    }
+    assert.equal(count, 6, "o treino padrão tem sete exercícios");
+    now += 11000;
+    assert.ok(c.$("#focusFinish"), "o último exercício oferece Finalizar treino");
+    c.click(c.$("#focusFinish"));
+
+    assert.equal(c.$("#focusSummaryTitle").textContent, "Treino finalizado");
+    assert.equal(c.$(".focus-summary p strong").textContent, "0:17");
+    assert.deepEqual(c.$$(".focus-summary li strong").map((el) => el.textContent), ["0:01", "0:01", "0:01", "0:01", "0:01", "0:01", "0:11"]);
+    assert.equal(c.$("#focusExerciseTime"), null, "os relógios saem da tela após finalizar");
+
+    now += 60000;
+    await c.idle(300);
+    assert.equal(c.$(".focus-summary p strong").textContent, "0:17", "o tempo não continua após finalizar");
+  });
+});
+
 test("carga: grava com chave idExercicio_idSerie e a data de hoje", () =>
   withApp(async (c) => {
     await c.typeLoad(K00, "20");

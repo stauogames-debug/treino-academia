@@ -17,7 +17,43 @@
   };
   state.focusMode = false;
   state.focusIndex = 0;
+  state.focusSession = null;
   var app = document.getElementById("app");
+
+  function formatFocusTime(ms){
+    var total = Math.floor(Math.max(0, ms) / 1000);
+    var sec = total % 60, min = Math.floor(total / 60) % 60, hour = Math.floor(total / 3600);
+    var pad = function(n){ return n < 10 ? "0" + n : String(n); };
+    return hour ? hour + ":" + pad(min) + ":" + pad(sec) : Math.floor(total / 60) + ":" + pad(sec);
+  }
+  function focusExerciseMs(index, now){
+    var session = state.focusSession;
+    if(!session) return 0;
+    return (session.elapsed[index] || 0) + (index === state.focusIndex && session.startedAt ? now - session.startedAt : 0);
+  }
+  function focusTotalMs(now){
+    var session = state.focusSession;
+    if(!session) return 0;
+    return session.elapsed.reduce(function(sum, ms){ return sum + ms; }, 0) + (session.startedAt ? now - session.startedAt : 0);
+  }
+  function finishFocusSegment(){
+    var session = state.focusSession;
+    if(!session || !session.startedAt) return;
+    session.elapsed[state.focusIndex] = (session.elapsed[state.focusIndex] || 0) + Date.now() - session.startedAt;
+    session.startedAt = null;
+  }
+  function updateFocusTimer(){
+    if(!state.focusMode || !state.focusSession || state.focusSession.finished) return;
+    var now = Date.now();
+    var exerciseEl = document.getElementById("focusExerciseTime");
+    var totalEl = document.getElementById("focusTotalTime");
+    if(exerciseEl) exerciseEl.textContent = formatFocusTime(focusExerciseMs(state.focusIndex, now));
+    if(totalEl) totalEl.textContent = formatFocusTime(focusTotalMs(now));
+  }
+  function setFocusControlsDisabled(disabled){
+    document.querySelectorAll('.tab[data-day], #tabEvo, #editToggle, #dt, #markRest').forEach(function(el){ el.disabled = disabled; });
+  }
+  window.setInterval(updateFocusTimer, 250);
 
   // Data de hoje no fuso LOCAL (toISOString usa UTC e, no Brasil, viraria
   // "amanhã" depois das 21h).
@@ -129,17 +165,17 @@
       (evo || state.editMode ? '' : '<div class="xp-head" id="xpHead"></div>') + '</div><button class="themebtn" id="themeToggle" type="button"></button></div>';
     html += '<div class="tabs">';
     DAYS.forEach(function(d, i){
-      html += '<button class="tab' + (!evo && i === state.day ? " active" : "") + (state.editMode && isDirty(d.slug) ? " dirty" : "") + '" data-day="' + i + '">' + d.label + "</button>";
+      html += '<button class="tab' + (!evo && i === state.day ? " active" : "") + (state.editMode && isDirty(d.slug) ? " dirty" : "") + '" data-day="' + i + '"' + (state.focusMode ? ' disabled' : '') + '>' + d.label + "</button>";
     });
     if(!state.editMode){
-      html += '<button class="tab tab-evo' + (evo ? " active" : "") + '" id="tabEvo" type="button">Evolução</button>';
+      html += '<button class="tab tab-evo' + (evo ? " active" : "") + '" id="tabEvo" type="button"' + (state.focusMode ? ' disabled' : '') + '>Evolução</button>';
     }
     html += "</div>";
     if(evo){
       html += '<div class="body" id="body"></div>';
     } else {
-      html += '<div class="datebar"><label for="dt">Data do treino</label><div class="datebar-controls"><input type="date" id="dt" value="' + state.date + '">' + (state.dateManual ? '<button class="todaybtn" id="goToday">Hoje</button>' : "") + '<button class="rest-toggle" id="markRest" type="button"' + (state.descansoFailed ? ' disabled' : '') + '>' + (Treino.isDescanso(state.descanso, state.date) ? "Remover descanso" : "Marcar descanso") + "</button></div></div>";
-      html += '<div class="editbar"><button class="editbtn" id="editToggle" type="button">' + editBtnHtml(state.editMode) + "</button></div>";
+      html += '<div class="datebar"><label for="dt">Data do treino</label><div class="datebar-controls"><input type="date" id="dt" value="' + state.date + '"' + (state.focusMode ? ' disabled' : '') + '>' + (state.dateManual && !state.focusMode ? '<button class="todaybtn" id="goToday">Hoje</button>' : "") + '<button class="rest-toggle" id="markRest" type="button"' + (state.descansoFailed || state.focusMode ? ' disabled' : '') + '>' + (Treino.isDescanso(state.descanso, state.date) ? "Remover descanso" : "Marcar descanso") + "</button></div></div>";
+      html += '<div class="editbar"><button class="editbtn" id="editToggle" type="button"' + (state.focusMode ? ' disabled' : '') + '>' + editBtnHtml(state.editMode) + "</button></div>";
       html += '<div class="body" id="body"></div>';
       html += '<div class="toast" id="toast">Salvo</div>';
     }
@@ -151,13 +187,14 @@
 
     document.querySelectorAll(".tab[data-day]").forEach(function(btn){
       btn.addEventListener("click", function(){
+        if(state.focusMode) return;
         state.day = parseInt(this.getAttribute("data-day"), 10);
         state.view = "treino";
         render();
       });
     });
     var tabEvo = document.getElementById("tabEvo");
-    if(tabEvo) tabEvo.addEventListener("click", function(){ state.view = "evolucao"; render(); });
+    if(tabEvo) tabEvo.addEventListener("click", function(){ if(state.focusMode) return; state.view = "evolucao"; render(); });
 
     if(evo){
       Treino.mountEvolucao(document.getElementById("body"));
@@ -276,14 +313,22 @@
       var pos = state.focusIndex + 1;
       var pct = Math.round(pos / eff.exercises.length * 100);
       html += '<div class="focus-progress" id="focusProgress" role="progressbar" aria-label="Progresso do treino" aria-valuemin="1" aria-valuemax="' + eff.exercises.length + '" aria-valuenow="' + pos + '" aria-valuetext="Exercício ' + pos + ' de ' + eff.exercises.length + '"><span>Exercício ' + pos + ' de ' + eff.exercises.length + '</span><span class="focus-track"><i style="width:' + pct + '%"></i></span></div>';
+      if(state.focusSession && state.focusSession.finished){
+        var totalFinished = focusTotalMs(Date.now());
+        html += '<section class="focus-summary" aria-labelledby="focusSummaryTitle"><h2 id="focusSummaryTitle">Treino finalizado</h2><p>Tempo total: <strong>' + formatFocusTime(totalFinished) + '</strong></p><ul>';
+        eff.exercises.forEach(function(ex, i){ html += '<li><span>' + escapeHtml(ex.name) + '</span><strong>' + formatFocusTime(state.focusSession.elapsed[i] || 0) + '</strong></li>'; });
+        html += '</ul></section>';
+      } else {
+        html += '<div class="focus-timer" aria-live="off"><div><span>Este exercício</span><strong id="focusExerciseTime">0:00</strong></div><div><span>Tempo total</span><strong id="focusTotalTime">0:00</strong></div></div>';
+      }
     } else {
-      html += '<button class="addbtn focus-start" id="focusStart" type="button">' + Treino.icon("play") + 'Fazer treino por exercício</button>';
+      html += '<button class="addbtn focus-start" id="focusStart" type="button">' + Treino.icon("play") + 'Modo Foco</button>';
     }
-    html += '<div class="hint">' + (state.focusMode ? 'Registre as séries deste exercício e avance quando terminar.' : 'Toque no campo amarelo e anote a carga (kg) de cada série.') + '</div>';
-    if(!state.historyFailed[slug]){
+    html += '<div class="hint">' + (state.focusMode ? (state.focusSession && state.focusSession.finished ? 'O tempo foi encerrado. Você pode voltar ao treino completo.' : 'Registre as séries deste exercício e avance quando terminar.') : 'Toque no campo amarelo e anote a carga (kg) de cada série.') + '</div>';
+    if(!state.historyFailed[slug] && !(state.focusSession && state.focusSession.finished)){
       html += '<button class="addbtn copylast-btn" id="copyLast" type="button">' + Treino.icon("copy") + "Copiar cargas da última sessão</button>";
     }
-    (state.focusMode ? [eff.exercises[state.focusIndex]] : eff.exercises).forEach(function(ex){
+    (state.focusMode ? (state.focusSession && state.focusSession.finished ? [] : [eff.exercises[state.focusIndex]]) : eff.exercises).forEach(function(ex){
       html += '<div class="exercise">';
       // Meta sugerida (só leitura; nunca deve impedir a tela de abrir).
       var goalHtml = "";
@@ -322,10 +367,14 @@
       html += "</div>";
     });
     if(state.focusMode){
-      html += '<div class="focus-nav">' +
-        '<button class="addbtn focus-nav-btn" id="focusPrevious" type="button"' + (state.focusIndex === 0 ? ' disabled' : '') + '>Exercício anterior</button>' +
-        '<button class="addbtn focus-nav-btn" id="focusNext" type="button"' + (state.focusIndex >= eff.exercises.length - 1 ? ' disabled' : '') + '>Próximo exercício</button>' +
-        '<button class="focus-exit" id="focusExit" type="button">Ver treino completo</button></div>';
+      if(state.focusSession && state.focusSession.finished){
+        html += '<div class="focus-nav"><button class="focus-exit" id="focusExit" type="button">Ver treino completo</button></div>';
+      } else {
+        html += '<div class="focus-nav">' +
+          '<button class="addbtn focus-nav-btn" id="focusPrevious" type="button"' + (state.focusIndex === 0 ? ' disabled' : '') + '>Exercício anterior</button>' +
+          (state.focusIndex >= eff.exercises.length - 1 ? '<button class="addbtn focus-nav-btn" id="focusFinish" type="button">Finalizar treino</button>' : '<button class="addbtn focus-nav-btn" id="focusNext" type="button">Próximo exercício</button>') +
+          '<button class="focus-exit" id="focusExit" type="button">Ver treino completo</button></div>';
+      }
     }
     }
     if(!state.focusMode) html += '<div class="backup-box" id="backupBox"><label>Backup (treino + histórico)</label>' +
@@ -345,19 +394,22 @@
       '<input type="file" id="importFile" accept="application/json,.json" hidden>' +
       '<div class="hint">Guarde o arquivo em local seguro (nuvem, e-mail, WhatsApp). Importar substitui os dias que estiverem no arquivo.</div></div>';
     body.innerHTML = html;
+    updateFocusTimer();
 
     function focusExerciseHeading(){
       var heading = body.querySelector(".exercise .ex-head");
       if(heading && heading.focus) heading.focus();
     }
     var focusStart = document.getElementById("focusStart");
-    if(focusStart) focusStart.addEventListener("click", function(){ state.focusMode = true; state.focusIndex = 0; renderBody(); focusExerciseHeading(); });
+    if(focusStart) focusStart.addEventListener("click", function(){ state.focusMode = true; state.focusIndex = 0; state.focusSession = { elapsed: eff.exercises.map(function(){ return 0; }), startedAt: Date.now(), finished: false }; setFocusControlsDisabled(true); renderBody(); focusExerciseHeading(); });
     var focusExit = document.getElementById("focusExit");
-    if(focusExit) focusExit.addEventListener("click", function(){ state.focusMode = false; state.focusIndex = 0; renderBody(); });
+    if(focusExit) focusExit.addEventListener("click", function(){ state.focusMode = false; state.focusIndex = 0; state.focusSession = null; setFocusControlsDisabled(false); renderBody(); });
     var focusPrevious = document.getElementById("focusPrevious");
-    if(focusPrevious) focusPrevious.addEventListener("click", function(){ if(state.focusIndex > 0){ state.focusIndex--; renderBody(); focusExerciseHeading(); } });
+    if(focusPrevious) focusPrevious.addEventListener("click", function(){ if(state.focusIndex > 0){ finishFocusSegment(); state.focusIndex--; state.focusSession.startedAt = Date.now(); renderBody(); focusExerciseHeading(); } });
     var focusNext = document.getElementById("focusNext");
-    if(focusNext) focusNext.addEventListener("click", function(){ if(state.focusIndex < eff.exercises.length - 1){ state.focusIndex++; renderBody(); focusExerciseHeading(); } });
+    if(focusNext) focusNext.addEventListener("click", function(){ if(state.focusIndex < eff.exercises.length - 1){ finishFocusSegment(); state.focusIndex++; state.focusSession.startedAt = Date.now(); renderBody(); focusExerciseHeading(); } });
+    var focusFinish = document.getElementById("focusFinish");
+    if(focusFinish) focusFinish.addEventListener("click", function(){ finishFocusSegment(); state.focusSession.finished = true; renderBody(); });
 
     document.querySelectorAll(".set-input, .reps-input").forEach(function(inp){
       inp.addEventListener("change", function(){

@@ -6,7 +6,7 @@
 // Rode-o sempre que mudar QUALQUER arquivo da lista ASSETS; sem isso o celular
 // continuaria com os arquivos antigos. (tests/8-pwa.test.js falha se esquecer.)
 
-const VERSION = "treino-a843d78843d0"; // @versao-automatica
+const VERSION = "treino-81473d378749"; // @versao-automatica
 const ASSETS = [
   "./",
   "index.html",
